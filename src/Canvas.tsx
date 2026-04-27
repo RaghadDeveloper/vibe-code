@@ -55,12 +55,12 @@ export default function Canvas() {
 
     return {
       output: {
-        x: node.position.x + NODE_WIDTH / 2,
-        y: node.position.y + NODE_HEIGHT,
+        x: node.position.x + NODE_WIDTH,
+        y: node.position.y + NODE_HEIGHT / 2,
       },
       input: {
-        x: node.position.x + NODE_WIDTH / 2,
-        y: node.position.y,
+        x: node.position.x,
+        y: node.position.y + NODE_HEIGHT / 2,
       },
     };
   };
@@ -243,12 +243,12 @@ export default function Canvas() {
       const fromConnector = getNodeConnectorPositions(fromNode).output;
       const toConnector = getNodeConnectorPositions(toNode).input;
 
-      const controlY = (fromConnector.y + toConnector.y) / 2;
+      const controlX = (fromConnector.x + toConnector.x) / 2;
 
       return (
         <g key={edge.id}>
           <path
-            d={`M ${fromConnector.x} ${fromConnector.y} C ${fromConnector.x} ${controlY}, ${toConnector.x} ${controlY}, ${toConnector.x} ${toConnector.y}`}
+            d={`M ${fromConnector.x} ${fromConnector.y} C ${controlX} ${fromConnector.y}, ${controlX} ${toConnector.y}, ${toConnector.x} ${toConnector.y}`}
             stroke="#3b82f6"
             strokeWidth="2"
             fill="none"
@@ -428,11 +428,11 @@ export default function Canvas() {
 
               {/* Color Input */}
               {node.type === "color" && (
-                <div>
+                <div className="mt-2 pt-2 border-t border-gray-300 dark:border-neutral-600">
                   <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
                     Color
                   </label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <input
                       type="color"
                       value={node.data.color || "#ef4444"}
@@ -448,30 +448,31 @@ export default function Canvas() {
                           ),
                         );
                       }}
-                      className="w-10 h-10 border-2 border-gray-300 dark:border-neutral-600 rounded cursor-pointer hover:opacity-80 transition-opacity"
+                      className="w-8 h-8 border-2 border-gray-300 dark:border-neutral-600 rounded cursor-pointer hover:opacity-80 transition-opacity"
                     />
                     <span
-                      className="text-xs font-mono px-2 py-1 rounded"
+                      className="text-xs font-mono px-1.5 py-0.5 rounded bg-gray-100 dark:bg-neutral-700 flex-1 text-center"
                       style={{ color: node.data.color || "#ef4444" }}
+                      title={node.data.color || "#ef4444"}
                     >
-                      {node.data.color || "#ef4444"}
+                      {(node.data.color || "#ef4444").toUpperCase()}
                     </span>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Input Connector (Top) */}
+            {/* Input Connector (Left) */}
             <div
               onMouseUp={(e) => handleInputConnectorMouseUp(e, node.id)}
-              className="absolute left-1/2 top-0 w-3 h-3 bg-green-600 dark:bg-green-400 rounded-full transform -translate-x-1/2 -translate-y-1/2 cursor-pointer hover:w-4 hover:h-4 transition-all hover:bg-green-700 dark:hover:bg-green-300"
+              className="absolute left-0 top-1/2 w-3 h-3 bg-green-600 dark:bg-green-400 rounded-full transform -translate-x-1/2 -translate-y-1/2 cursor-pointer hover:w-4 hover:h-4 transition-all hover:bg-green-700 dark:hover:bg-green-300"
               title="Drop connection here"
             />
 
-            {/* Output Connector (Bottom) */}
+            {/* Output Connector (Right) */}
             <div
               onMouseDown={(e) => handleOutputConnectorMouseDown(e, node.id)}
-              className="absolute left-1/2 bottom-0 w-3 h-3 bg-blue-600 dark:bg-blue-400 rounded-full transform -translate-x-1/2 translate-y-1/2 cursor-grab hover:w-4 hover:h-4 transition-all hover:bg-blue-700 dark:hover:bg-blue-300 active:cursor-grabbing"
+              className="absolute right-0 top-1/2 w-3 h-3 bg-blue-600 dark:bg-blue-400 rounded-full transform translate-x-1/2 -translate-y-1/2 cursor-grab hover:w-4 hover:h-4 transition-all hover:bg-blue-700 dark:hover:bg-blue-300 active:cursor-grabbing"
               title="Drag to connect to another node"
             />
           </div>
