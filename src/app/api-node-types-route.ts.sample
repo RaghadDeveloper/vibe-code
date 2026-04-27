@@ -1,0 +1,41 @@
+/**
+ * Node Types API Route - Backend Handler
+ * 
+ * File Path: src/app/api/node-types/route.ts
+ * Endpoint: GET /api/node-types
+ * 
+ * This route handler returns all available node types that can be used
+ * in the automation workflow. It serves as the backend API for node
+ * type definitions.
+ * 
+ * HOW TO INSTALL:
+ * 1. Create folder: src/app/api/node-types/
+ * 2. Move this file to: src/app/api/node-types/route.ts
+ * 3. Restart your dev server
+ */
+
+import { nodeTypesData } from "@/nodeTypesData";
+
+/**
+ * GET Handler
+ * 
+ * Returns all available node type definitions.
+ * 
+ * @returns {Response} JSON array of NodeTypeDefinition objects
+ */
+export async function GET() {
+  try {
+    return Response.json(nodeTypesData, { status: 200 });
+  } catch (error) {
+    const errorMessage =
+      error instanceof Error ? error.message : "Failed to fetch node types";
+
+    return Response.json(
+      {
+        error: errorMessage,
+        status: "error",
+      },
+      { status: 500 },
+    );
+  }
+}

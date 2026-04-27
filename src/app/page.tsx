@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import Sidebar from '@/Sidebar';
-import Canvas from '@/Canvas';
-import Link from 'next/link';
+import Sidebar from "@/Sidebar";
+import Canvas from "@/Canvas";
+import Link from "next/link";
 
 export default function Home() {
   return (

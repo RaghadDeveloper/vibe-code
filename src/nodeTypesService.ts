@@ -23,9 +23,7 @@ export async function fetchNodeTypes(): Promise<NodeTypeDefinition[]> {
     });
 
     if (!response.ok) {
-      console.warn(
-        `API error: ${response.status}. Using fallback local data.`,
-      );
+      console.warn(`API error: ${response.status}. Using fallback local data.`);
       return nodeTypesData;
     }
 

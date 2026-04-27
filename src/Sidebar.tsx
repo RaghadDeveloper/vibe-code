@@ -8,10 +8,7 @@ interface SidebarItemProps {
   icon: string;
   label: string;
   nodeType: string;
-  onDragStart: (
-    e: React.DragEvent<HTMLDivElement>,
-    nodeType: string,
-  ) => void;
+  onDragStart: (e: React.DragEvent<HTMLDivElement>, nodeType: string) => void;
 }
 
 function SidebarItem({ icon, label, nodeType, onDragStart }: SidebarItemProps) {

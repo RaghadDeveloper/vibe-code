@@ -112,7 +112,7 @@ export default function Canvas() {
         y: Math.max(56, y - nodeHeight / 2),
       },
       // data: { text: `${nodeType} node`, color: "#ef4444" },
-      data: { text: '', color: "#ef4444" },
+      data: { text: "", color: "#ef4444" },
     };
 
     setNodes([...nodes, newNode]);
@@ -303,7 +303,10 @@ export default function Canvas() {
     e.preventDefault();
 
     const zoomSpeed = 0.1;
-    const newZoom = Math.max(0.5, Math.min(3, zoom - (e.deltaY > 0 ? zoomSpeed : -zoomSpeed)));
+    const newZoom = Math.max(
+      0.5,
+      Math.min(3, zoom - (e.deltaY > 0 ? zoomSpeed : -zoomSpeed)),
+    );
     setZoom(newZoom);
   };
 
@@ -688,7 +691,9 @@ export default function Canvas() {
 
               <div className="bg-gray-100 dark:bg-neutral-700 p-3 rounded text-sm text-gray-600 dark:text-gray-300">
                 <p>📊 Workflow Details:</p>
-                <p>{nodes.length} nodes • {edges.length} connections</p>
+                <p>
+                  {nodes.length} nodes • {edges.length} connections
+                </p>
               </div>
             </div>
 
