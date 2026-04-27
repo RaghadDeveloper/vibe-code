@@ -1,11 +1,16 @@
-'use client';
+"use client";
 
-import React, { useState, useRef } from 'react';
-import { ExecutionPanel, executeWorkflow, type ExecutionOutput, type ExecutionState } from './ExecutionEngine';
+import React, { useState, useRef } from "react";
+import {
+  ExecutionPanel,
+  executeWorkflow,
+  type ExecutionOutput,
+  type ExecutionState,
+} from "./ExecutionEngine";
 
 interface CanvasNode {
   id: string;
-  type: 'log' | 'color';
+  type: "log" | "color";
   position: { x: number; y: number };
   data: { text: string; color?: string };
 }
@@ -31,10 +36,14 @@ export default function Canvas() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [draggedNodeId, setDraggedNodeId] = useState<string | null>(null);
-  const [dragConnection, setDragConnection] = useState<DragConnection | null>(null);
-  
+  const [dragConnection, setDragConnection] = useState<DragConnection | null>(
+    null,
+  );
+
   // Execution state
-  const [executionOutputs, setExecutionOutputs] = useState<ExecutionOutput[]>([]);
+  const [executionOutputs, setExecutionOutputs] = useState<ExecutionOutput[]>(
+    [],
+  );
   const [isExecuting, setIsExecuting] = useState(false);
   const [currentNodeId, setCurrentNodeId] = useState<string | null>(null);
   const [executionError, setExecutionError] = useState<string | null>(null);
@@ -74,20 +83,32 @@ export default function Canvas() {
     const newNode: CanvasNode = {
       id: `${nodeType}-${Date.now()}`,
       type: nodeType,
-      position: { x: Math.max(0, x - NODE_WIDTH / 2), y: Math.max(56, y - NODE_HEIGHT / 2) },
-      data: { text: `${nodeType} node`, color: "#ef4444" },
+      position: {
+        x: Math.max(0, x - NODE_WIDTH / 2),
+        y: Math.max(56, y - NODE_HEIGHT / 2),
+      },
+      // data: { text: `${nodeType} node`, color: "#ef4444" },
+      data: { text: '', color: "#ef4444" },
     };
 
     setNodes([...nodes, newNode]);
   };
 
-  const handleNodeMouseDown = (e: React.MouseEvent<HTMLDivElement>, nodeId: string) => {
-    if ((e.target as HTMLElement).closest("button")) return;
+  const handleNodeMouseDown = (
+    e: React.MouseEvent<HTMLDivElement>,
+    nodeId: string,
+  ) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("button")) return;
+    if (target.closest("input")) return;
     e.preventDefault();
     setDraggedNodeId(nodeId);
   };
 
-  const handleOutputConnectorMouseDown = (e: React.MouseEvent<HTMLDivElement>, nodeId: string) => {
+  const handleOutputConnectorMouseDown = (
+    e: React.MouseEvent<HTMLDivElement>,
+    nodeId: string,
+  ) => {
     e.preventDefault();
     e.stopPropagation();
 
@@ -101,7 +122,10 @@ export default function Canvas() {
     });
   };
 
-  const handleInputConnectorMouseUp = (e: React.MouseEvent<HTMLDivElement>, toNodeId: string) => {
+  const handleInputConnectorMouseUp = (
+    e: React.MouseEvent<HTMLDivElement>,
+    toNodeId: string,
+  ) => {
     e.preventDefault();
     e.stopPropagation();
 
@@ -111,7 +135,7 @@ export default function Canvas() {
     }
 
     const edgeExists = edges.some(
-      (edge) => edge.from === dragConnection.fromNodeId && edge.to === toNodeId
+      (edge) => edge.from === dragConnection.fromNodeId && edge.to === toNodeId,
     );
 
     if (!edgeExists) {
@@ -147,10 +171,13 @@ export default function Canvas() {
         node.id === draggedNodeId
           ? {
               ...node,
-              position: { x: Math.max(0, x - NODE_WIDTH / 2), y: Math.max(56, y - NODE_HEIGHT / 2) },
+              position: {
+                x: Math.max(0, x - NODE_WIDTH / 2),
+                y: Math.max(56, y - NODE_HEIGHT / 2),
+              },
             }
-          : node
-      )
+          : node,
+      ),
     );
   };
 
@@ -161,7 +188,9 @@ export default function Canvas() {
 
   const handleStartWorkflow = async () => {
     if (nodes.length === 0) {
-      setExecutionError('No nodes in workflow. Add nodes to create a workflow.');
+      setExecutionError(
+        "No nodes in workflow. Add nodes to create a workflow.",
+      );
       setShowOutput(true);
       return;
     }
@@ -181,7 +210,8 @@ export default function Canvas() {
       setIsExecuting(false);
       setCurrentNodeId(null);
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      const errorMessage =
+        error instanceof Error ? error.message : "Unknown error occurred";
       setExecutionError(errorMessage);
       setIsExecuting(false);
     }
@@ -195,7 +225,7 @@ export default function Canvas() {
   const deleteNode = (nodeId: string) => {
     setNodes((prevNodes) => prevNodes.filter((node) => node.id !== nodeId));
     setEdges((prevEdges) =>
-      prevEdges.filter((edge) => edge.from !== nodeId && edge.to !== nodeId)
+      prevEdges.filter((edge) => edge.from !== nodeId && edge.to !== nodeId),
     );
   };
 
@@ -295,16 +325,17 @@ export default function Canvas() {
           </h1>
           {edges.length > 0 && (
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              {nodes.length} nodes • {edges.length} connection{edges.length !== 1 ? "s" : ""}
+              {nodes.length} nodes • {edges.length} connection
+              {edges.length !== 1 ? "s" : ""}
             </p>
           )}
         </div>
-        <button 
+        <button
           onClick={handleStartWorkflow}
           disabled={isExecuting}
           className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 disabled:opacity-50 text-white rounded-lg font-medium transition-colors"
         >
-          {isExecuting ? 'Running...' : 'Start'}
+          {isExecuting ? "Running..." : "Start"}
         </button>
       </div>
 
@@ -380,11 +411,17 @@ export default function Canvas() {
                   onChange={(e) => {
                     setNodes((prevNodes) =>
                       prevNodes.map((n) =>
-                        n.id === node.id ? { ...n, data: { ...n.data, text: e.target.value } } : n
-                      )
+                        n.id === node.id
+                          ? { ...n, data: { ...n.data, text: e.target.value } }
+                          : n,
+                      ),
                     );
                   }}
-                  placeholder={node.type === 'log' ? 'Type message here...' : 'Type message...'}
+                  placeholder={
+                    node.type === "log"
+                      ? "Type message here..."
+                      : "Type message..."
+                  }
                   className="w-full text-xs bg-white dark:bg-neutral-800 border-2 border-blue-300 dark:border-blue-600 rounded px-2 py-1.5 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:border-blue-500 dark:focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
                 />
               </div>
@@ -403,14 +440,17 @@ export default function Canvas() {
                         setNodes((prevNodes) =>
                           prevNodes.map((n) =>
                             n.id === node.id
-                              ? { ...n, data: { ...n.data, color: e.target.value } }
-                              : n
-                          )
+                              ? {
+                                  ...n,
+                                  data: { ...n.data, color: e.target.value },
+                                }
+                              : n,
+                          ),
                         );
                       }}
                       className="w-10 h-10 border-2 border-gray-300 dark:border-neutral-600 rounded cursor-pointer hover:opacity-80 transition-opacity"
                     />
-                    <span 
+                    <span
                       className="text-xs font-mono px-2 py-1 rounded"
                       style={{ color: node.data.color || "#ef4444" }}
                     >
