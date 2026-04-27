@@ -28,7 +28,12 @@ interface DragConnection {
 }
 
 const NODE_WIDTH = 128;
-const NODE_HEIGHT = 140;
+const NODE_HEIGHT_LOG = 140;
+const NODE_HEIGHT_COLOR = 200;
+
+const getNodeHeight = (nodeType: "log" | "color") => {
+  return nodeType === "color" ? NODE_HEIGHT_COLOR : NODE_HEIGHT_LOG;
+};
 
 export default function Canvas() {
   const [nodes, setNodes] = useState<CanvasNode[]>([]);
@@ -53,14 +58,16 @@ export default function Canvas() {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return { output: { x: 0, y: 0 }, input: { x: 0, y: 0 } };
 
+    const nodeHeight = getNodeHeight(node.type);
+
     return {
       output: {
         x: node.position.x + NODE_WIDTH,
-        y: node.position.y + NODE_HEIGHT / 2,
+        y: node.position.y + nodeHeight / 2,
       },
       input: {
         x: node.position.x,
-        y: node.position.y + NODE_HEIGHT / 2,
+        y: node.position.y + nodeHeight / 2,
       },
     };
   };
@@ -80,12 +87,14 @@ export default function Canvas() {
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
+    const nodeHeight = getNodeHeight(nodeType);
+
     const newNode: CanvasNode = {
       id: `${nodeType}-${Date.now()}`,
       type: nodeType,
       position: {
         x: Math.max(0, x - NODE_WIDTH / 2),
-        y: Math.max(56, y - NODE_HEIGHT / 2),
+        y: Math.max(56, y - nodeHeight / 2),
       },
       // data: { text: `${nodeType} node`, color: "#ef4444" },
       data: { text: '', color: "#ef4444" },
@@ -173,7 +182,7 @@ export default function Canvas() {
               ...node,
               position: {
                 x: Math.max(0, x - NODE_WIDTH / 2),
-                y: Math.max(56, y - NODE_HEIGHT / 2),
+                y: Math.max(56, y - getNodeHeight(node.type) / 2),
               },
             }
           : node,
@@ -376,7 +385,7 @@ export default function Canvas() {
             } ${draggedNodeId === node.id ? "shadow-2xl" : "hover:shadow-xl"} cursor-move`}
             style={{
               width: NODE_WIDTH,
-              height: NODE_HEIGHT,
+              height: getNodeHeight(node.type),
               left: `${node.position.x}px`,
               top: `${node.position.y}px`,
             }}
