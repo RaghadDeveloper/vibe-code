@@ -45,6 +45,14 @@ export default function Canvas() {
     null,
   );
 
+  // Zoom and pan state
+  const [zoom, setZoom] = useState(1);
+  const [panX, setPanX] = useState(0);
+  const [panY, setPanY] = useState(0);
+  const [isPanning, setIsPanning] = useState(false);
+  const [panStartX, setPanStartX] = useState(0);
+  const [panStartY, setPanStartY] = useState(0);
+
   // Execution state
   const [executionOutputs, setExecutionOutputs] = useState<ExecutionOutput[]>(
     [],
@@ -242,6 +250,51 @@ export default function Canvas() {
     setEdges((prevEdges) => prevEdges.filter((edge) => edge.id !== edgeId));
   };
 
+  // Zoom and Pan Handlers
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+
+    e.preventDefault();
+
+    const zoomSpeed = 0.1;
+    const newZoom = Math.max(0.5, Math.min(3, zoom - (e.deltaY > 0 ? zoomSpeed : -zoomSpeed)));
+    setZoom(newZoom);
+  };
+
+  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button === 2) {
+      setIsPanning(true);
+      setPanStartX(e.clientX - panX);
+      setPanStartY(e.clientY - panY);
+      e.preventDefault();
+    }
+  };
+
+  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isPanning) {
+      setPanX(e.clientX - panStartX);
+      setPanY(e.clientY - panStartY);
+    }
+  };
+
+  const handleCanvasMouseUp = () => {
+    setIsPanning(false);
+  };
+
+  const handleZoomIn = () => {
+    setZoom((prev) => Math.min(3, prev + 0.1));
+  };
+
+  const handleZoomOut = () => {
+    setZoom((prev) => Math.max(0.5, prev - 0.1));
+  };
+
+  const handleResetZoom = () => {
+    setZoom(1);
+    setPanX(0);
+    setPanY(0);
+  };
+
   const renderEdges = () => {
     return edges.map((edge) => {
       const fromNode = nodes.find((n) => n.id === edge.from);
@@ -305,26 +358,67 @@ export default function Canvas() {
       ref={canvasRef}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseUp}
+      onMouseMove={(e) => {
+        handleMouseMove(e);
+        handleCanvasMouseMove(e);
+      }}
+      onMouseUp={() => {
+        handleMouseUp();
+        handleCanvasMouseUp();
+      }}
+      onMouseLeave={() => {
+        handleMouseUp();
+        handleCanvasMouseUp();
+      }}
+      onMouseDown={handleCanvasMouseDown}
+      onWheel={handleWheel}
+      onContextMenu={(e) => e.preventDefault()}
       className="flex-1 bg-white dark:bg-neutral-900 relative overflow-hidden cursor-grab active:cursor-grabbing"
       style={{
         backgroundImage:
           "radial-gradient(circle, #e5e7eb 1px, transparent 1px)",
         backgroundSize: "40px 40px",
-        backgroundPosition: "0 0",
       }}
     >
       {/* SVG Layer for Edges */}
       <svg
         ref={svgRef}
         className="absolute inset-0 w-full h-full pointer-events-none z-0"
-        style={{ pointerEvents: dragConnection ? "none" : "none" }}
+        style={{
+          pointerEvents: dragConnection ? "none" : "none",
+          transform: `translate(${panX}px, ${panY}px) scale(${zoom})`,
+          transformOrigin: "0 0",
+          transition: isPanning ? "none" : "transform 0.2s ease-out",
+        }}
       >
         {renderEdges()}
         {renderDragLine()}
       </svg>
+
+      {/* Zoom Controls */}
+      <div className="absolute bottom-6 right-6 flex gap-2 z-20">
+        <button
+          onClick={handleZoomIn}
+          className="px-3 py-2 bg-white dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-lg hover:bg-gray-50 dark:hover:bg-neutral-700 transition-colors font-medium text-sm"
+          title="Zoom in (Ctrl + Scroll)"
+        >
+          +
+        </button>
+        <button
+          onClick={handleZoomOut}
+          className="px-3 py-2 bg-white dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-lg hover:bg-gray-50 dark:hover:bg-neutral-700 transition-colors font-medium text-sm"
+          title="Zoom out (Ctrl + Scroll)"
+        >
+          −
+        </button>
+        <button
+          onClick={handleResetZoom}
+          className="px-3 py-2 bg-white dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-lg hover:bg-gray-50 dark:hover:bg-neutral-700 transition-colors font-medium text-sm"
+          title="Reset zoom (1:1)"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+      </div>
 
       {/* Header Bar */}
       <div className="absolute top-0 left-0 right-0 h-14 bg-white dark:bg-neutral-950 border-b border-gray-200 dark:border-neutral-800 flex items-center justify-between px-6 z-10">
@@ -348,8 +442,15 @@ export default function Canvas() {
         </button>
       </div>
 
-      {/* Canvas Area */}
-      <div className="absolute top-14 left-0 right-0 bottom-0 overflow-hidden">
+      {/* Canvas Area with Zoom and Pan */}
+      <div
+        className="absolute top-14 left-0 right-0 bottom-0 overflow-hidden"
+        style={{
+          transform: `translate(${panX}px, ${panY}px) scale(${zoom})`,
+          transformOrigin: "0 0",
+          transition: isPanning ? "none" : "transform 0.2s ease-out",
+        }}
+      >
         {nodes.length === 0 ? (
           <div className="absolute inset-0 flex items-center justify-center z-5">
             <div className="text-center">
