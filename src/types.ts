@@ -30,3 +30,13 @@ export interface NodeTypeDefinition {
   category: string;
   defaultData: NodeData;
 }
+
+export interface SavedWorkflow {
+  id: string;
+  name: string;
+  description?: string;
+  workflow: Workflow;
+  createdAt: string;
+  updatedAt: string;
+  executionCount: number;
+}

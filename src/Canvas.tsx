@@ -62,6 +62,13 @@ export default function Canvas() {
   const [executionError, setExecutionError] = useState<string | null>(null);
   const [showOutput, setShowOutput] = useState(false);
 
+  // Save workflow state
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
+  const [workflowName, setWorkflowName] = useState("");
+  const [workflowDescription, setWorkflowDescription] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
   const getNodeConnectorPositions = (node: CanvasNode) => {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return { output: { x: 0, y: 0 }, input: { x: 0, y: 0 } };
@@ -250,6 +257,45 @@ export default function Canvas() {
     setEdges((prevEdges) => prevEdges.filter((edge) => edge.id !== edgeId));
   };
 
+  const handleSaveWorkflow = async () => {
+    if (!workflowName.trim()) {
+      setSaveError("Workflow name is required");
+      return;
+    }
+
+    if (nodes.length === 0) {
+      setSaveError("Cannot save empty workflow. Add at least one node.");
+      return;
+    }
+
+    try {
+      setIsSaving(true);
+      setSaveError(null);
+
+      const { saveWorkflow } = await import("@/workflowService");
+      const workflow = { nodes, edges };
+      await saveWorkflow(
+        workflowName,
+        workflowDescription || undefined,
+        workflow,
+      );
+
+      setWorkflowName("");
+      setWorkflowDescription("");
+      setShowSaveDialog(false);
+
+      alert(
+        `✅ Workflow "${workflowName}" saved successfully! You can view it in the Workflows page.`,
+      );
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : "Failed to save workflow";
+      setSaveError(errorMessage);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   // Zoom and Pan Handlers
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (!e.ctrlKey && !e.metaKey) return;
@@ -433,13 +479,23 @@ export default function Canvas() {
             </p>
           )}
         </div>
-        <button
-          onClick={handleStartWorkflow}
-          disabled={isExecuting}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 disabled:opacity-50 text-white rounded-lg font-medium transition-colors"
-        >
-          {isExecuting ? "Running..." : "Start"}
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setShowSaveDialog(true)}
+            disabled={nodes.length === 0}
+            className="px-4 py-2 bg-green-600 hover:bg-green-700 disabled:bg-gray-400 disabled:opacity-50 text-white rounded-lg font-medium transition-colors"
+            title="Save current workflow"
+          >
+            💾 Save
+          </button>
+          <button
+            onClick={handleStartWorkflow}
+            disabled={isExecuting}
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 disabled:opacity-50 text-white rounded-lg font-medium transition-colors"
+          >
+            {isExecuting ? "Running..." : "▶ Start"}
+          </button>
+        </div>
       </div>
 
       {/* Canvas Area with Zoom and Pan */}
@@ -588,6 +644,75 @@ export default function Canvas() {
           </div>
         ))}
       </div>
+
+      {/* Save Workflow Dialog */}
+      {showSaveDialog && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-neutral-800 rounded-lg shadow-xl p-6 max-w-md w-full mx-4">
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
+              💾 Save Workflow
+            </h2>
+
+            {saveError && (
+              <div className="mb-4 p-3 bg-red-100 dark:bg-red-900 border border-red-400 dark:border-red-700 rounded text-red-700 dark:text-red-200 text-sm">
+                {saveError}
+              </div>
+            )}
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Workflow Name *
+                </label>
+                <input
+                  type="text"
+                  value={workflowName}
+                  onChange={(e) => setWorkflowName(e.target.value)}
+                  placeholder="e.g., Log User Activity"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Description
+                </label>
+                <textarea
+                  value={workflowDescription}
+                  onChange={(e) => setWorkflowDescription(e.target.value)}
+                  placeholder="e.g., Logs user login information in red color"
+                  rows={3}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-400"
+                />
+              </div>
+
+              <div className="bg-gray-100 dark:bg-neutral-700 p-3 rounded text-sm text-gray-600 dark:text-gray-300">
+                <p>📊 Workflow Details:</p>
+                <p>{nodes.length} nodes • {edges.length} connections</p>
+              </div>
+            </div>
+
+            <div className="flex gap-3 mt-6">
+              <button
+                onClick={() => {
+                  setShowSaveDialog(false);
+                  setSaveError(null);
+                }}
+                className="flex-1 px-4 py-2 border border-gray-300 dark:border-neutral-600 rounded-lg text-gray-700 dark:text-gray-300 font-medium hover:bg-gray-50 dark:hover:bg-neutral-700 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSaveWorkflow}
+                disabled={isSaving || !workflowName.trim()}
+                className="flex-1 px-4 py-2 bg-green-600 hover:bg-green-700 disabled:bg-gray-400 disabled:opacity-50 text-white rounded-lg font-medium transition-colors"
+              >
+                {isSaving ? "Saving..." : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Execution Output Panel */}
       {showOutput && (
