@@ -1,0 +1,453 @@
+'use client';
+
+import React, { useState, useRef } from 'react';
+import { ExecutionPanel, executeWorkflow, type ExecutionOutput, type ExecutionState } from './ExecutionEngine';
+
+interface CanvasNode {
+  id: string;
+  type: 'log' | 'color';
+  position: { x: number; y: number };
+  data: { text: string; color?: string };
+}
+
+interface WorkflowEdge {
+  id: string;
+  from: string;
+  to: string;
+}
+
+interface DragConnection {
+  fromNodeId: string;
+  currentX: number;
+  currentY: number;
+}
+
+const NODE_WIDTH = 128;
+const NODE_HEIGHT = 140;
+
+export default function Canvas() {
+  const [nodes, setNodes] = useState<CanvasNode[]>([]);
+  const [edges, setEdges] = useState<WorkflowEdge[]>([]);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [draggedNodeId, setDraggedNodeId] = useState<string | null>(null);
+  const [dragConnection, setDragConnection] = useState<DragConnection | null>(null);
+  
+  // Execution state
+  const [executionOutputs, setExecutionOutputs] = useState<ExecutionOutput[]>([]);
+  const [isExecuting, setIsExecuting] = useState(false);
+  const [currentNodeId, setCurrentNodeId] = useState<string | null>(null);
+  const [executionError, setExecutionError] = useState<string | null>(null);
+  const [showOutput, setShowOutput] = useState(false);
+
+  const getNodeConnectorPositions = (node: CanvasNode) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return { output: { x: 0, y: 0 }, input: { x: 0, y: 0 } };
+
+    return {
+      output: {
+        x: node.position.x + NODE_WIDTH / 2,
+        y: node.position.y + NODE_HEIGHT,
+      },
+      input: {
+        x: node.position.x + NODE_WIDTH / 2,
+        y: node.position.y,
+      },
+    };
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const nodeType = e.dataTransfer.getData("nodeType") as "log" | "color";
+
+    if (!canvasRef.current) return;
+
+    const rect = canvasRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const newNode: CanvasNode = {
+      id: `${nodeType}-${Date.now()}`,
+      type: nodeType,
+      position: { x: Math.max(0, x - NODE_WIDTH / 2), y: Math.max(56, y - NODE_HEIGHT / 2) },
+      data: { text: `${nodeType} node`, color: "#ef4444" },
+    };
+
+    setNodes([...nodes, newNode]);
+  };
+
+  const handleNodeMouseDown = (e: React.MouseEvent<HTMLDivElement>, nodeId: string) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    e.preventDefault();
+    setDraggedNodeId(nodeId);
+  };
+
+  const handleOutputConnectorMouseDown = (e: React.MouseEvent<HTMLDivElement>, nodeId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!canvasRef.current) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+
+    setDragConnection({
+      fromNodeId: nodeId,
+      currentX: e.clientX - rect.left,
+      currentY: e.clientY - rect.top,
+    });
+  };
+
+  const handleInputConnectorMouseUp = (e: React.MouseEvent<HTMLDivElement>, toNodeId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!dragConnection || dragConnection.fromNodeId === toNodeId) {
+      setDragConnection(null);
+      return;
+    }
+
+    const edgeExists = edges.some(
+      (edge) => edge.from === dragConnection.fromNodeId && edge.to === toNodeId
+    );
+
+    if (!edgeExists) {
+      const newEdge: WorkflowEdge = {
+        id: `edge-${dragConnection.fromNodeId}-${toNodeId}`,
+        from: dragConnection.fromNodeId,
+        to: toNodeId,
+      };
+      setEdges([...edges, newEdge]);
+    }
+
+    setDragConnection(null);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (dragConnection && canvasRef.current) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      setDragConnection({
+        ...dragConnection,
+        currentX: e.clientX - rect.left,
+        currentY: e.clientY - rect.top,
+      });
+    }
+
+    if (!draggedNodeId || !canvasRef.current) return;
+
+    const rect = canvasRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    setNodes((prevNodes) =>
+      prevNodes.map((node) =>
+        node.id === draggedNodeId
+          ? {
+              ...node,
+              position: { x: Math.max(0, x - NODE_WIDTH / 2), y: Math.max(56, y - NODE_HEIGHT / 2) },
+            }
+          : node
+      )
+    );
+  };
+
+  const handleMouseUp = () => {
+    setDraggedNodeId(null);
+    setDragConnection(null);
+  };
+
+  const handleStartWorkflow = async () => {
+    if (nodes.length === 0) {
+      setExecutionError('No nodes in workflow. Add nodes to create a workflow.');
+      setShowOutput(true);
+      return;
+    }
+
+    try {
+      setIsExecuting(true);
+      setExecutionError(null);
+      setExecutionOutputs([]);
+      setShowOutput(true);
+
+      await executeWorkflow(nodes, edges, (state: ExecutionState) => {
+        setExecutionOutputs(state.outputs);
+        setCurrentNodeId(state.currentNodeId);
+        setIsExecuting(state.isRunning);
+      });
+
+      setIsExecuting(false);
+      setCurrentNodeId(null);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      setExecutionError(errorMessage);
+      setIsExecuting(false);
+    }
+  };
+
+  const handleClearOutput = () => {
+    setExecutionOutputs([]);
+    setExecutionError(null);
+  };
+
+  const deleteNode = (nodeId: string) => {
+    setNodes((prevNodes) => prevNodes.filter((node) => node.id !== nodeId));
+    setEdges((prevEdges) =>
+      prevEdges.filter((edge) => edge.from !== nodeId && edge.to !== nodeId)
+    );
+  };
+
+  const deleteEdge = (edgeId: string) => {
+    setEdges((prevEdges) => prevEdges.filter((edge) => edge.id !== edgeId));
+  };
+
+  const renderEdges = () => {
+    return edges.map((edge) => {
+      const fromNode = nodes.find((n) => n.id === edge.from);
+      const toNode = nodes.find((n) => n.id === edge.to);
+
+      if (!fromNode || !toNode) return null;
+
+      const fromConnector = getNodeConnectorPositions(fromNode).output;
+      const toConnector = getNodeConnectorPositions(toNode).input;
+
+      const controlY = (fromConnector.y + toConnector.y) / 2;
+
+      return (
+        <g key={edge.id}>
+          <path
+            d={`M ${fromConnector.x} ${fromConnector.y} C ${fromConnector.x} ${controlY}, ${toConnector.x} ${controlY}, ${toConnector.x} ${toConnector.y}`}
+            stroke="#3b82f6"
+            strokeWidth="2"
+            fill="none"
+            strokeLinecap="round"
+            className="dark:stroke-blue-400"
+          />
+          <circle
+            cx={(fromConnector.x + toConnector.x) / 2}
+            cy={(fromConnector.y + toConnector.y) / 2}
+            r="5"
+            fill="#ef4444"
+            className="dark:fill-red-500 cursor-pointer hover:r-6 transition-all"
+            onClick={() => deleteEdge(edge.id)}
+            style={{ pointerEvents: "auto" }}
+          />
+        </g>
+      );
+    });
+  };
+
+  const renderDragLine = () => {
+    if (!dragConnection) return null;
+
+    const fromNode = nodes.find((n) => n.id === dragConnection.fromNodeId);
+    if (!fromNode) return null;
+
+    const fromConnector = getNodeConnectorPositions(fromNode).output;
+
+    return (
+      <line
+        x1={fromConnector.x}
+        y1={fromConnector.y}
+        x2={dragConnection.currentX}
+        y2={dragConnection.currentY}
+        stroke="#94a3b8"
+        strokeWidth="2"
+        strokeDasharray="5,5"
+        pointerEvents="none"
+      />
+    );
+  };
+
+  return (
+    <div
+      ref={canvasRef}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
+      className="flex-1 bg-white dark:bg-neutral-900 relative overflow-hidden cursor-grab active:cursor-grabbing"
+      style={{
+        backgroundImage:
+          "radial-gradient(circle, #e5e7eb 1px, transparent 1px)",
+        backgroundSize: "40px 40px",
+        backgroundPosition: "0 0",
+      }}
+    >
+      {/* SVG Layer for Edges */}
+      <svg
+        ref={svgRef}
+        className="absolute inset-0 w-full h-full pointer-events-none z-0"
+        style={{ pointerEvents: dragConnection ? "none" : "none" }}
+      >
+        {renderEdges()}
+        {renderDragLine()}
+      </svg>
+
+      {/* Header Bar */}
+      <div className="absolute top-0 left-0 right-0 h-14 bg-white dark:bg-neutral-950 border-b border-gray-200 dark:border-neutral-800 flex items-center justify-between px-6 z-10">
+        <div>
+          <h1 className="text-lg font-semibold text-gray-900 dark:text-white">
+            Workflow Canvas
+          </h1>
+          {edges.length > 0 && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              {nodes.length} nodes • {edges.length} connection{edges.length !== 1 ? "s" : ""}
+            </p>
+          )}
+        </div>
+        <button 
+          onClick={handleStartWorkflow}
+          disabled={isExecuting}
+          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 disabled:opacity-50 text-white rounded-lg font-medium transition-colors"
+        >
+          {isExecuting ? 'Running...' : 'Start'}
+        </button>
+      </div>
+
+      {/* Canvas Area */}
+      <div className="absolute top-14 left-0 right-0 bottom-0 overflow-hidden">
+        {nodes.length === 0 ? (
+          <div className="absolute inset-0 flex items-center justify-center z-5">
+            <div className="text-center">
+              <svg
+                className="w-12 h-12 text-gray-400 dark:text-gray-600 mx-auto mb-3"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 6v6m0 0v6m0-6h6m0 0h6m0-6H6"
+                />
+              </svg>
+              <p className="text-gray-500 dark:text-gray-400 font-medium">
+                Drag nodes from the sidebar to get started
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Rendered Nodes */}
+        {nodes.map((node) => (
+          <div
+            key={node.id}
+            onMouseDown={(e) => handleNodeMouseDown(e, node.id)}
+            className={`absolute bg-white dark:bg-neutral-800 border-2 rounded-lg shadow-lg transition-shadow z-20 ${
+              node.type === "log"
+                ? "border-blue-500 dark:border-blue-400"
+                : "border-purple-500 dark:border-purple-400"
+            } ${draggedNodeId === node.id ? "shadow-2xl" : "hover:shadow-xl"} cursor-move`}
+            style={{
+              width: NODE_WIDTH,
+              height: NODE_HEIGHT,
+              left: `${node.position.x}px`,
+              top: `${node.position.y}px`,
+            }}
+          >
+            {/* Node Header */}
+            <div
+              className={`px-3 py-2 rounded-t font-medium text-sm text-white ${
+                node.type === "log"
+                  ? "bg-blue-600 dark:bg-blue-500"
+                  : "bg-purple-600 dark:bg-purple-500"
+              } flex items-center justify-between`}
+            >
+              <span>{node.type === "log" ? "📋 Log" : "🎨 Color"}</span>
+              <button
+                onClick={() => deleteNode(node.id)}
+                className="text-white hover:bg-white/20 rounded p-0.5 transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Node Content */}
+            <div className="p-3 border-t border-gray-200 dark:border-neutral-700 flex-1 overflow-y-auto">
+              {/* Message Input */}
+              <div className="mb-2">
+                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  Message
+                </label>
+                <input
+                  type="text"
+                  value={node.data.text}
+                  onChange={(e) => {
+                    setNodes((prevNodes) =>
+                      prevNodes.map((n) =>
+                        n.id === node.id ? { ...n, data: { ...n.data, text: e.target.value } } : n
+                      )
+                    );
+                  }}
+                  placeholder={node.type === 'log' ? 'Type message here...' : 'Type message...'}
+                  className="w-full text-xs bg-white dark:bg-neutral-800 border-2 border-blue-300 dark:border-blue-600 rounded px-2 py-1.5 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:border-blue-500 dark:focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
+                />
+              </div>
+
+              {/* Color Input */}
+              {node.type === "color" && (
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Color
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={node.data.color || "#ef4444"}
+                      onChange={(e) => {
+                        setNodes((prevNodes) =>
+                          prevNodes.map((n) =>
+                            n.id === node.id
+                              ? { ...n, data: { ...n.data, color: e.target.value } }
+                              : n
+                          )
+                        );
+                      }}
+                      className="w-10 h-10 border-2 border-gray-300 dark:border-neutral-600 rounded cursor-pointer hover:opacity-80 transition-opacity"
+                    />
+                    <span 
+                      className="text-xs font-mono px-2 py-1 rounded"
+                      style={{ color: node.data.color || "#ef4444" }}
+                    >
+                      {node.data.color || "#ef4444"}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Input Connector (Top) */}
+            <div
+              onMouseUp={(e) => handleInputConnectorMouseUp(e, node.id)}
+              className="absolute left-1/2 top-0 w-3 h-3 bg-green-600 dark:bg-green-400 rounded-full transform -translate-x-1/2 -translate-y-1/2 cursor-pointer hover:w-4 hover:h-4 transition-all hover:bg-green-700 dark:hover:bg-green-300"
+              title="Drop connection here"
+            />
+
+            {/* Output Connector (Bottom) */}
+            <div
+              onMouseDown={(e) => handleOutputConnectorMouseDown(e, node.id)}
+              className="absolute left-1/2 bottom-0 w-3 h-3 bg-blue-600 dark:bg-blue-400 rounded-full transform -translate-x-1/2 translate-y-1/2 cursor-grab hover:w-4 hover:h-4 transition-all hover:bg-blue-700 dark:hover:bg-blue-300 active:cursor-grabbing"
+              title="Drag to connect to another node"
+            />
+          </div>
+        ))}
+      </div>
+
+      {/* Execution Output Panel */}
+      {showOutput && (
+        <ExecutionPanel
+          outputs={executionOutputs}
+          isRunning={isExecuting}
+          currentNodeId={currentNodeId}
+          error={executionError || undefined}
+          onClear={handleClearOutput}
+        />
+      )}
+    </div>
+  );
+}
